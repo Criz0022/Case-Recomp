@@ -37,6 +37,7 @@ class HomeActivity : Activity() {
     private var importing = false
     private var importingSda = false
     private var workerToken = 0
+    private var carouselHeightPx = 0
     private var selectedDirectorTitle = DirectorPresentationProfiles.HUNTSVILLE_ID
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,44 +70,64 @@ class HomeActivity : Activity() {
             }.start()
         }
 
+        val compact = compactLayout()
         games = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24), 0, dp(24), dp(16))
+            setPadding(dp(if (compact) 16 else 24), 0, dp(if (compact) 16 else 24), dp(if (compact) 4 else 16))
         }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(TOP, BOTTOM))
         }
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            column.setOnApplyWindowInsetsListener { view, insets ->
+                val cutout = insets.getInsets(WindowInsets.Type.displayCutout())
+                view.setPadding(cutout.left, cutout.top, cutout.right, cutout.bottom)
+                insets
+            }
+        }
         column.addView(TextView(this).apply {
             text = APP_TITLE
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 22f else 34f)
             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
             letterSpacing = 0.06f
             gravity = Gravity.CENTER
-            setPadding(0, dp(14), 0, dp(10))
+            setPadding(0, dp(if (compact) 6 else 14), 0, dp(if (compact) 4 else 10))
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        column.addView(HorizontalScrollView(this).apply {
+        val carousel = HorizontalScrollView(this).apply {
             isFillViewport = true
             isHorizontalScrollBarEnabled = false
             addView(games, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        carousel.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val height = bottom - top
+            if (height > 0 && height != carouselHeightPx) {
+                carouselHeightPx = height
+                carousel.post { if (!isDestroyed) refresh() }
+            }
+        }
+        column.addView(carousel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         column.addView(TextView(this).apply {
             text = BETA_NOTICE
             setTextColor(MUTED)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 10f else 12f)
             gravity = Gravity.CENTER
-            setPadding(dp(24), 0, dp(24), dp(10))
+            if (compact) {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            setPadding(dp(if (compact) 16 else 24), 0, dp(if (compact) 16 else 24), dp(if (compact) 2 else 10))
             setOnClickListener { openIssues() }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         column.addView(TextView(this).apply {
             text = "Licencia no comercial · Avisos legales · Privacidad"
             setTextColor(GOLD)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 11f else 12f)
             gravity = Gravity.CENTER
-            setPadding(dp(12), 0, dp(12), dp(12))
+            setPadding(dp(12), dp(if (compact) 2 else 12), dp(12), dp(if (compact) 6 else 12))
             contentDescription = "Abrir avisos legales, privacidad y términos de Case Recomp"
             setOnClickListener { showLegalNotices() }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -197,7 +218,7 @@ class HomeActivity : Activity() {
                     statusCard(game)
             }
             alignCard(view)
-            games.addView(view, LinearLayout.LayoutParams(width, dp(coverHeight() + 198)).apply {
+            games.addView(view, LinearLayout.LayoutParams(width, dp(coverHeight() + cardChromeDp())).apply {
                 marginStart = dp(CARD_GAP / 2)
                 marginEnd = dp(CARD_GAP / 2)
             })
@@ -207,12 +228,14 @@ class HomeActivity : Activity() {
     /** Fixed text/action slots keep all catalogue cards aligned, including absent footers. */
     private fun alignCard(view: View) {
         val card = view as LinearLayout
-        for ((index, height) in listOf(1 to 56, 2 to 40, 3 to 48, 4 to 30)) {
+        val compact = compactLayout()
+        val slots = if (compact) listOf(1 to 26, 2 to 18, 3 to 40, 4 to 20) else listOf(1 to 56, 2 to 40, 3 to 48, 4 to 30)
+        for ((index, height) in slots) {
             val child = card.getChildAt(index) ?: android.widget.Space(this).also { card.addView(it) }
             child.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(height))
             if (child is TextView && child !is Button) {
                 child.gravity = Gravity.CENTER
-                child.maxLines = 2
+                child.maxLines = if (compact) 1 else 2
                 child.ellipsize = android.text.TextUtils.TruncateAt.END
             }
         }
@@ -220,11 +243,16 @@ class HomeActivity : Activity() {
 
     private fun sdaCard(game: GameEntry): View {
         val imported = sdaRepository.hasActive()
+        val compact = compactLayout()
+        val pad = dp(if (compact) 8 else 12)
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(pad, pad, pad, pad)
             background = rounded(CARD, dp(14).toFloat(), CARD_EDGE)
+            if (!importingSda) {
+                setOnClickListener { if (imported) playSda() else selectSdaZip() }
+            }
         }
         val cover = sdaRepository.activeCover().takeIf { imported }
             ?.let { file -> runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() }
@@ -235,13 +263,13 @@ class HomeActivity : Activity() {
                     setImageBitmap(cover)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = game.title
-                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    setPadding(dp(if (compact) 4 else 8), dp(if (compact) 4 else 8), dp(if (compact) 4 else 8), dp(if (compact) 4 else 8))
                 })
             } else {
                 addView(TextView(this@HomeActivity).apply {
                     text = "🎰\n${game.title}"
                     setTextColor(GOLD)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 15f else 22f)
                     typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
                     gravity = Gravity.CENTER
                 })
@@ -250,17 +278,17 @@ class HomeActivity : Activity() {
         card.addView(TextView(this).apply {
             text = game.title
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 15f else 18f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(2))
+            setPadding(0, dp(if (compact) 4 else 10), 0, dp(if (compact) 0 else 2))
         })
         card.addView(TextView(this).apply {
             text = game.subtitle
             setTextColor(MUTED)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 11f else 12f)
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(8))
+            setPadding(0, 0, 0, dp(if (compact) 2 else 8))
         })
         if (importingSda) {
             card.addView(ProgressBar(this), LinearLayout.LayoutParams(dp(36), dp(36)))
@@ -274,14 +302,14 @@ class HomeActivity : Activity() {
         // The Vegas Heist is still alpha: many details remain to be checked against the original.
         card.addView(actionButton(if (imported) "Jugar · Alpha" else "Importar", primary = imported) {
             if (imported) playSda() else selectSdaZip()
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (compact) 40 else 48)))
         if (imported) {
             card.addView(TextView(this).apply {
                 text = "Importar de nuevo"
                 setTextColor(MUTED)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 11f else 13f)
                 gravity = Gravity.CENTER
-                setPadding(0, dp(8), 0, 0)
+                setPadding(0, dp(if (compact) 2 else 8), 0, 0)
                 setOnClickListener { selectSdaZip() }
             })
         }
@@ -289,46 +317,51 @@ class HomeActivity : Activity() {
     }
 
     /** A title whose engine or runtime is in development: shown clearly, but not importable via Director. */
-    private fun statusCard(game: GameEntry): View = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(dp(12), dp(12), dp(12), dp(12))
-        background = rounded(CARD, dp(14).toFloat(), CARD_EDGE)
-        alpha = 0.85f
-        addView(FrameLayout(this@HomeActivity).apply {
-            background = rounded(COVER_BACK, dp(10).toFloat(), 0)
+    private fun statusCard(game: GameEntry): View {
+        val compact = compactLayout()
+        val pad = dp(if (compact) 8 else 12)
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(pad, pad, pad, pad)
+            background = rounded(CARD, dp(14).toFloat(), CARD_EDGE)
+            alpha = 0.85f
+            setOnClickListener { showDevelopmentNotice(game) }
+            addView(FrameLayout(this@HomeActivity).apply {
+                background = rounded(COVER_BACK, dp(10).toFloat(), 0)
+                addView(TextView(this@HomeActivity).apply {
+                    val icon = if (game.engine == EngineFamily.SDA) "🎰" else "🔒"
+                    text = "$icon\n${game.title}"
+                    setTextColor(MUTED)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 15f else 20f)
+                    typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                    gravity = Gravity.CENTER
+                })
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(coverHeight())))
             addView(TextView(this@HomeActivity).apply {
-                val icon = if (game.engine == EngineFamily.SDA) "🎰" else "🔒"
-                text = "$icon\n${game.title}"
-                setTextColor(MUTED)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-                typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                text = game.title
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 15f else 18f)
+                typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
+                setPadding(0, dp(if (compact) 4 else 10), 0, dp(if (compact) 0 else 2))
             })
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(coverHeight())))
-        addView(TextView(this@HomeActivity).apply {
-            text = game.title
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(2))
-        })
-        addView(TextView(this@HomeActivity).apply {
-            text = game.subtitle
-            setTextColor(MUTED)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(8))
-        })
-        val btnLabel = when (game.status) {
-            CompatibilityStatus.IN_DEVELOPMENT -> "En desarrollo"
-            CompatibilityStatus.PLANNED -> "Planificado"
-            CompatibilityStatus.VERIFIED -> "Disponible"
+            addView(TextView(this@HomeActivity).apply {
+                text = game.subtitle
+                setTextColor(MUTED)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 11f else 12f)
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, dp(if (compact) 2 else 8))
+            })
+            val btnLabel = when (game.status) {
+                CompatibilityStatus.IN_DEVELOPMENT -> "En desarrollo"
+                CompatibilityStatus.PLANNED -> "Planificado"
+                CompatibilityStatus.VERIFIED -> "Disponible"
+            }
+            addView(actionButton(btnLabel, primary = false) {
+                showDevelopmentNotice(game)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (compact) 40 else 48)))
         }
-        addView(actionButton(btnLabel, primary = false) {
-            showDevelopmentNotice(game)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
     }
 
     private fun showDevelopmentNotice(game: GameEntry) {
@@ -350,11 +383,16 @@ class HomeActivity : Activity() {
 
     private fun directorCard(game: GameEntry): View {
         val imported = repository.hasActive(game.id)
+        val compact = compactLayout()
+        val pad = dp(if (compact) 8 else 12)
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(pad, pad, pad, pad)
             background = rounded(CARD, dp(14).toFloat(), CARD_EDGE)
+            if (!importing) {
+                setOnClickListener { if (imported) play(game.id) else selectZip(game.id) }
+            }
         }
         val cover = repository.activeCover(game.id).takeIf { imported }
             ?.let { file -> runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() }
@@ -365,14 +403,14 @@ class HomeActivity : Activity() {
                     setImageBitmap(cover)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = game.title
-                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    setPadding(dp(if (compact) 4 else 8), dp(if (compact) 4 else 8), dp(if (compact) 4 else 8), dp(if (compact) 4 else 8))
                 })
             } else {
                 // Before an import there is no cover to show: the title's name stands in.
                 addView(TextView(this@HomeActivity).apply {
                     text = "${game.subtitle}\n${game.title}"
                     setTextColor(GOLD)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 15f else 22f)
                     typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
                     gravity = Gravity.CENTER
                 })
@@ -381,17 +419,17 @@ class HomeActivity : Activity() {
         card.addView(TextView(this).apply {
             text = game.title
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 15f else 18f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(2))
+            setPadding(0, dp(if (compact) 4 else 10), 0, dp(if (compact) 0 else 2))
         })
         card.addView(TextView(this).apply {
             text = game.subtitle
             setTextColor(MUTED)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 11f else 12f)
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(8))
+            setPadding(0, 0, 0, dp(if (compact) 2 else 8))
         })
         if (importing) {
             card.addView(ProgressBar(this), LinearLayout.LayoutParams(dp(36), dp(36)))
@@ -404,14 +442,14 @@ class HomeActivity : Activity() {
         }
         card.addView(actionButton(if (!imported) "Importar" else if (repository.hasResume(this, game.id)) "Continuar" else "Jugar", primary = true) {
             if (imported) play(game.id) else selectZip(game.id)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (compact) 40 else 48)))
         if (imported) {
             card.addView(TextView(this).apply {
                 text = "Importar de nuevo"
                 setTextColor(MUTED)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 11f else 13f)
                 gravity = Gravity.CENTER
-                setPadding(0, dp(8), 0, 0)
+                setPadding(0, dp(if (compact) 2 else 8), 0, 0)
                 setOnClickListener { selectZip(game.id) }
             })
         }
@@ -419,13 +457,18 @@ class HomeActivity : Activity() {
     }
 
     private fun actionButton(label: String, primary: Boolean, onClick: () -> Unit) = Button(this).apply {
+        val compact = compactLayout()
         text = label
         isAllCaps = false
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 15f else 17f)
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(if (primary) Color.BLACK else Color.WHITE)
         background = rounded(if (primary) GOLD else CARD_EDGE, dp(24).toFloat(), 0)
         stateListAnimator = null
+        minHeight = 0
+        minimumHeight = 0
+        setPadding(dp(8), 0, dp(8), 0)
+        gravity = Gravity.CENTER
         setOnClickListener { onClick() }
     }
 
@@ -450,7 +493,8 @@ class HomeActivity : Activity() {
         selectedDirectorTitle = title
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/zip"
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, ZIP_MIME_TYPES)
         }
         runCatching { startActivityForResult(intent, REQUEST_ZIP) }
             .onFailure { Toast.makeText(this, "No hay un selector de archivos disponible", Toast.LENGTH_LONG).show() }
@@ -459,7 +503,8 @@ class HomeActivity : Activity() {
     private fun selectSdaZip() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/zip"
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, ZIP_MIME_TYPES)
         }
         runCatching { startActivityForResult(intent, REQUEST_SDA_ZIP) }
             .onFailure { Toast.makeText(this, "No hay un selector de archivos disponible", Toast.LENGTH_LONG).show() }
@@ -519,22 +564,35 @@ class HomeActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
 
+    private fun compactLayout(): Boolean = resources.configuration.screenHeightDp < 500
+
+    private fun cardChromeDp(): Int = if (compactLayout()) 120 else 198
+
     /** Card width (dp): decoupled from catalog size to support a smooth horizontal carousel. */
     private fun cardWidth(): Int {
         val screenWidth = resources.configuration.screenWidthDp
-        return minOf(260, (screenWidth * 0.78f).toInt()).coerceAtLeast(200)
+        val cap = if (compactLayout()) 210 else 260
+        return minOf(cap, (screenWidth * 0.78f).toInt()).coerceAtLeast(180)
     }
 
-    /** Cover height (dp): what the screen leaves under the title, name and buttons. */
+    /** Cover height (dp): fits inside the measured carousel so the action button is never clipped. */
     private fun coverHeight(): Int {
-        val config = resources.configuration
-        val byHeight = config.screenHeightDp - 220
-        return byHeight.coerceIn(120, 240)
+        val compact = compactLayout()
+        val chrome = cardChromeDp()
+        val availableDp = if (carouselHeightPx > 0) {
+            (carouselHeightPx / resources.displayMetrics.density).toInt() - (if (compact) 8 else 16)
+        } else {
+            resources.configuration.screenHeightDp - (if (compact) 96 else 160)
+        }
+        val minCover = if (compact) 24 else 80
+        val maxCover = if (compact) 160 else 240
+        return (availableDp - chrome).coerceIn(minCover, maxCover)
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
 
     private companion object {
+        val ZIP_MIME_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
         const val APP_TITLE = "Case Recomp"
         const val CARD_GAP = 16
         const val BETA_SEEN = "beta-notice-seen"
