@@ -68,6 +68,11 @@ class DirectorPresentationProfilesUnitTest {
             "697ee3c20e77689587ba2b83da0547df78c78a5481324c08012d345250da67a6",
         )
         assertSame(profile, DirectorPresentationProfiles.select(knownEnV12))
+        val knownEsLatam = BundleFingerprint(
+            "4d4e8b1eecadf0a8e2fc5d9aa94bdd5997ffb403581948a887fb512732b4ec97",
+            "e16b5f7d37a69b6296201bbab0faa7cc2b04939af5b05b5fd830f89e112ebb75",
+        )
+        assertSame(profile, DirectorPresentationProfiles.select(knownEsLatam))
         assertEquals(1, profile.schemaVersion)
         assertEquals(7, profile.revision)
     }

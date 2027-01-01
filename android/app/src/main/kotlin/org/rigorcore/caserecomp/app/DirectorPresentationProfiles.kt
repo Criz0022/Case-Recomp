@@ -190,6 +190,7 @@ internal object DirectorPresentationProfiles {
 
     private const val KNOWN_LINGO = "da9c8c41c04cedc8b4cfd30f95f2c0aa905f207238d2ee9e8fd082daf2e5a718"
     private const val HUNTSVILLE_EN_V12_LINGO = "697ee3c20e77689587ba2b83da0547df78c78a5481324c08012d345250da67a6"
+    private const val HUNTSVILLE_ES_LATAM_LINGO = "e16b5f7d37a69b6296201bbab0faa7cc2b04939af5b05b5fd830f89e112ebb75"
     private val verifiedBundles = setOf(
         // Local v1 and current v2 (with/without cover). Fingerprints are hashes, not game content.
         "35d9939d62e9752aac82d0b90a450ad84586f0508f98501b44e980717e3eb69d",
@@ -202,6 +203,8 @@ internal object DirectorPresentationProfiles {
     ).map { BundleFingerprint(it, KNOWN_LINGO) }.toSet() + setOf(
         // English V1.2 Windows projector + full 38-cast set (verified matching sprite channels/members).
         BundleFingerprint("13258bdcf7473475de0a4f44f613910dc2b6485950f96bf477d7764a6618bcdd", HUNTSVILLE_EN_V12_LINGO),
+        // Latin American Spanish translation built from English V1.2 (same sprite channels/members).
+        BundleFingerprint("4d4e8b1eecadf0a8e2fc5d9aa94bdd5997ffb403581948a887fb512732b4ec97", HUNTSVILLE_ES_LATAM_LINGO),
     )
 
     fun select(fingerprint: BundleFingerprint): DirectorPresentationProfile =
