@@ -12,8 +12,10 @@ class DirectorPresentationProfilesUnitTest {
         fun movie(source: String) = """{"source_sha256":"$source"}""".toByteArray()
         val primeSource = "210a54856729bf4db9a28ed85d1b41a9c08967fce50b4acca20b95f1ddff869b"
         val huntsvilleSource = "0ef4a73bceae060970d2513f5f6132663843064d7106b724db46cac810a4b28d"
+        val huntsvilleEnV12Source = "1a6fc1f99550caaa31b473349c660e31f73aa7e6cc5fb358b5571e310abc95b7"
         assertEquals("prime_suspects", DirectorPresentationProfiles.titleId(movie(primeSource), byteArrayOf()))
         assertEquals("huntsville", DirectorPresentationProfiles.titleId(movie(huntsvilleSource), byteArrayOf()))
+        assertEquals("huntsville", DirectorPresentationProfiles.titleId(movie(huntsvilleEnV12Source), byteArrayOf()))
         assertEquals("director_generic", DirectorPresentationProfiles.titleId(movie("a".repeat(64)), byteArrayOf()))
         assertSame(DirectorPresentationProfiles.GENERIC,
             DirectorPresentationProfiles.select(BundleFingerprint.of(movie(primeSource), byteArrayOf())))
@@ -61,6 +63,11 @@ class DirectorPresentationProfilesUnitTest {
 
     @Test fun complete_known_bundle_pair_selects_reviewed_profile() {
         assertSame(profile, DirectorPresentationProfiles.select(known))
+        val knownEnV12 = BundleFingerprint(
+            "13258bdcf7473475de0a4f44f613910dc2b6485950f96bf477d7764a6618bcdd",
+            "697ee3c20e77689587ba2b83da0547df78c78a5481324c08012d345250da67a6",
+        )
+        assertSame(profile, DirectorPresentationProfiles.select(knownEnV12))
         assertEquals(1, profile.schemaVersion)
         assertEquals(7, profile.revision)
     }

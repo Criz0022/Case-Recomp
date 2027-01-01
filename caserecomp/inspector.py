@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 MAX_FILE_BYTES = 128 * 1024 * 1024
-SUPPORTED_EXTENSIONS = frozenset({".exe", ".dll", ".cct", ".cst", ".dcr", ".dir", ".dxr", ".txt", ".ini", ".js", ".htm", ".html", ".cab", ".osd"})
+SUPPORTED_EXTENSIONS = frozenset({".exe", ".rwg", ".dll", ".cct", ".cst", ".dcr", ".dir", ".dxr", ".txt", ".ini", ".js", ".htm", ".html", ".cab", ".osd"})
 ENDIAN_TAGS = {b"XFIR": "little", b"FFIR": "little", b"RIFX": "big", b"RIFF": "little"}
 DIRECTOR_TYPES = {b"CDGF", b"MDGF", b"FGDC", b"FGDM", b"MV93", b"39VM"}
 

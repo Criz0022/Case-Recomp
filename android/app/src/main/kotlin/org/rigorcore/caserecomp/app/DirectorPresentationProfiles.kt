@@ -97,6 +97,7 @@ internal object DirectorPresentationProfiles {
     private const val PRIME_SOURCE = "210a54856729bf4db9a28ed85d1b41a9c08967fce50b4acca20b95f1ddff869b"
     private const val RAVENHEARST_SOURCE = "2ca01a3489399d7647c27f7ea312f33b83951f428f5c31b0f6a73ce213440174"
     private const val HUNTSVILLE_SOURCE = "0ef4a73bceae060970d2513f5f6132663843064d7106b724db46cac810a4b28d"
+    private const val HUNTSVILLE_EN_V12_SOURCE = "1a6fc1f99550caaa31b473349c660e31f73aa7e6cc5fb358b5571e310abc95b7"
 
     /** Titles whose saves follow the original source, so a re-imported package keeps them. */
     private val stableSources = mapOf(PRIME_ID to PRIME_SOURCE, RAVENHEARST_ID to RAVENHEARST_SOURCE)
@@ -112,7 +113,8 @@ internal object DirectorPresentationProfiles {
         return when {
             source == PRIME_SOURCE -> PRIME_ID
             source == RAVENHEARST_SOURCE -> RAVENHEARST_ID
-            source == HUNTSVILLE_SOURCE || select(BundleFingerprint.of(movie, lingo)) == HUNTSVILLE_ES -> HUNTSVILLE_ID
+            source == HUNTSVILLE_SOURCE || source == HUNTSVILLE_EN_V12_SOURCE ||
+                select(BundleFingerprint.of(movie, lingo)) == HUNTSVILLE_ES -> HUNTSVILLE_ID
             else -> GENERIC_ID
         }
     }
@@ -187,6 +189,7 @@ internal object DirectorPresentationProfiles {
     )
 
     private const val KNOWN_LINGO = "da9c8c41c04cedc8b4cfd30f95f2c0aa905f207238d2ee9e8fd082daf2e5a718"
+    private const val HUNTSVILLE_EN_V12_LINGO = "697ee3c20e77689587ba2b83da0547df78c78a5481324c08012d345250da67a6"
     private val verifiedBundles = setOf(
         // Local v1 and current v2 (with/without cover). Fingerprints are hashes, not game content.
         "35d9939d62e9752aac82d0b90a450ad84586f0508f98501b44e980717e3eb69d",
@@ -196,7 +199,10 @@ internal object DirectorPresentationProfiles {
         "e069d304f1a54e31278322cae5db15115cc13e5dd01212c013613f596dbc9fa5",
         "ab79bed89f4b16fa469676a8bed61d9272b14f9fd5e01ffda65dda514911a0a5",
         "e632d65de5883f939edc810a7ecb55874ec48374e3267da91ba618c6eab9ab99",
-    ).map { BundleFingerprint(it, KNOWN_LINGO) }.toSet()
+    ).map { BundleFingerprint(it, KNOWN_LINGO) }.toSet() + setOf(
+        // English V1.2 Windows projector + full 38-cast set (verified matching sprite channels/members).
+        BundleFingerprint("13258bdcf7473475de0a4f44f613910dc2b6485950f96bf477d7764a6618bcdd", HUNTSVILLE_EN_V12_LINGO),
+    )
 
     fun select(fingerprint: BundleFingerprint): DirectorPresentationProfile =
         if (fingerprint in verifiedBundles) HUNTSVILLE_ES else GENERIC

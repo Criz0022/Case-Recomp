@@ -27,6 +27,23 @@ class WebConvertScanTests(unittest.TestCase):
             (root / "game.dir").write_bytes(b"x")
             self.assertEqual(json.loads(web_convert.scan(str(root)))["movie_name"], "game.dir")
 
+    def test_detects_rwg_projector_beside_stub_exe(self):
+        from tests.test_director import afterburner_fixture, pe_with_movie
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            for name in ("dat1.cct", "dat16.cct", "01.cct", "21.cct"):
+                (root / "data" / name).write_bytes(b"x")
+            (root / "MysteryCaseFiles.exe").write_bytes(b"stub launcher")
+            (root / "broken.rwg").write_bytes(b"not a projector")
+            report = json.loads(web_convert.scan(str(root)))
+            self.assertIsNone(report["movie"])
+            (root / "MysteryCaseFiles.RWG").write_bytes(pe_with_movie(afterburner_fixture(b"MDGF")))
+            report = json.loads(web_convert.scan(str(root)))
+            self.assertEqual(report["movie_name"], "MysteryCaseFiles.RWG")
+            self.assertEqual(report["title"]["id"], "huntsville")
+
     def test_unknown_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "other.cct").write_bytes(b"x")

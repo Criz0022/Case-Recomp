@@ -14,7 +14,8 @@ from caserecomp.director_content import build_director_content
 from caserecomp.inspector import InspectionError
 from caserecomp.movie_bundle import CAST_SUFFIXES
 
-MOVIE_SUFFIXES = {".exe", ".dir", ".dxr", ".dcr"}
+PROJECTOR_SUFFIXES = {".exe", ".rwg"}
+MOVIE_SUFFIXES = PROJECTOR_SUFFIXES | {".dir", ".dxr", ".dcr"}
 
 # Specific signatures first: Prime Suspects includes Huntsville's cast subset.
 # Detection identifies a candidate; it does not certify runtime compatibility.
@@ -54,7 +55,7 @@ def _movie_candidates(files: list[Path]) -> list[Path]:
     found = []
     for path in files:
         suffix = path.suffix.lower()
-        if suffix == ".exe":
+        if suffix in PROJECTOR_SUFFIXES:
             try:
                 embedded_movie(read_local(path))
             except (InspectionError, ValueError, OSError):
@@ -63,7 +64,7 @@ def _movie_candidates(files: list[Path]) -> list[Path]:
         elif suffix in MOVIE_SUFFIXES:
             found.append(path)
     # A projector beside its casts first, then the largest file.
-    return sorted(found, key=lambda p: (p.suffix.lower() != ".exe", -p.stat().st_size))
+    return sorted(found, key=lambda p: (p.suffix.lower() not in PROJECTOR_SUFFIXES, -p.stat().st_size))
 
 
 def scan(root: str) -> str:

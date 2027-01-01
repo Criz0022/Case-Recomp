@@ -172,7 +172,7 @@ const TEXT = {
   },
 };
 // Only Director files and the SDA Resources.dll are read into memory.
-const WANTED = /\.(exe|dir|dxr|dcr|cct|cst|cxt)$|^resources\.dll$/i;
+const WANTED = /\.(exe|rwg|dir|dxr|dcr|cct|cst|cxt)$|^resources\.dll$/i;
 
 let lang = navigator.language && navigator.language.toLowerCase().startsWith("es") ? "es" : "en";
 try { lang = localStorage.getItem("lang") || lang; } catch (e) {}
